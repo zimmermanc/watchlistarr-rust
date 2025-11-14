@@ -24,12 +24,31 @@ impl HttpClient {
     pub async fn get(&self, url: &str) -> Result<Response> {
         debug!("Making GET request");
         let response = self.client.get(url).send().await?;
-        
+
         if !response.status().is_success() {
             error!("HTTP request failed with status: {}", response.status());
             return Err(anyhow::anyhow!("HTTP request failed: {}", response.status()));
         }
-        
+
+        Ok(response)
+    }
+
+    #[instrument(skip(self, headers), fields(url = %url))]
+    pub async fn get_with_headers(&self, url: &str, headers: Vec<(&str, &str)>) -> Result<Response> {
+        debug!("Making GET request with custom headers");
+        let mut request = self.client.get(url);
+
+        for (key, value) in headers {
+            request = request.header(key, value);
+        }
+
+        let response = request.send().await?;
+
+        if !response.status().is_success() {
+            error!("HTTP request failed with status: {}", response.status());
+            return Err(anyhow::anyhow!("HTTP request failed: {}", response.status()));
+        }
+
         Ok(response)
     }
 

@@ -17,19 +17,17 @@ impl PlexClient {
     #[instrument(skip(self))]
     pub async fn get_watchlist(&self) -> Result<Vec<WatchlistItem>> {
         info!("Fetching Plex watchlist");
-        
-        let url = format!(
-            "https://metadata.provider.plex.tv/library/sections/watchlist/all?X-Plex-Token={}",
-            self.config.token
-        );
 
-        match self.http.get(&url).await {
+        let url = "https://discover.provider.plex.tv/library/sections/watchlist/all";
+        let headers = vec![("X-Plex-Token", self.config.token.as_str())];
+
+        match self.http.get_with_headers(url, headers).await {
             Ok(response) => {
                 let xml_text = response.text().await?;
                 debug!("Received XML response: {} chars", xml_text.len());
-                
+
                 let items = self.parse_xml_watchlist(&xml_text)?;
-                
+
                 info!("Retrieved {} watchlist items", items.len());
                 Ok(items)
             }
