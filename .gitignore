@@ -30,3 +30,12 @@ Thumbs.db
 # Backup files
 *.backup
 *.bak
+
+# Local spike credentials/cache/downloads
+.local/
+
+# Local Google exports may contain personal data
+Takeout*.zip
+takeout*.zip
+google-portability*.zip
+.omc/

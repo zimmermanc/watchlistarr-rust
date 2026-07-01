@@ -1,4 +1,5 @@
 mod config;
+mod google_watchlist;
 mod http;
 mod models;
 mod plex;
@@ -6,7 +7,7 @@ mod radarr;
 mod sonarr;
 
 use anyhow::Result;
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use config::Configuration;
 use http::HttpClient;
 use models::ItemType;
@@ -28,6 +29,35 @@ struct Cli {
     /// Log level
     #[arg(short, long, default_value = "info")]
     log_level: String,
+
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Google TV / Google Search Watchlist spike tools
+    GoogleWatchlist {
+        #[command(subcommand)]
+        command: GoogleWatchlistCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum GoogleWatchlistCommand {
+    /// Inspect a public/view-only Google Saved collection URL without cookies or browser automation
+    InspectShared {
+        /// Public/view-only shared collection URL
+        url: String,
+
+        /// Unique title to search for in the shared collection page
+        #[arg(long)]
+        sentinel: Option<String>,
+
+        /// Emit machine-readable JSON instead of human-readable text
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[tokio::main]
@@ -38,6 +68,10 @@ async fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(&cli.log_level)
         .init();
+
+    if let Some(command) = cli.command {
+        return run_command(command).await;
+    }
 
     info!("Starting Watchlistarr Rust v0.1.0");
 
@@ -64,6 +98,22 @@ async fn main() -> Result<()> {
     }
 
     Ok(())
+}
+
+async fn run_command(command: Commands) -> Result<()> {
+    match command {
+        Commands::GoogleWatchlist { command } => match command {
+            GoogleWatchlistCommand::InspectShared { url, sentinel, json } => {
+                let report = google_watchlist::inspect_shared_url(&url, sentinel.as_deref()).await?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&report)?);
+                } else {
+                    print!("{}", google_watchlist::render_shared_report(&report));
+                }
+                Ok(())
+            }
+        },
+    }
 }
 
 async fn ping_token_sync(config: Arc<Configuration>, http_client: HttpClient) -> Result<()> {
